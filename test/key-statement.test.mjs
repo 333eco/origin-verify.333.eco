@@ -93,3 +93,9 @@ test("a HOLDER's revocation reveals like a record: one passkey press bound to ev
     assert.equal((await checkReveal({ ...entry, compromised: "2026-11-21T00:00Z" }, opening, trust)).ok, false, "CONTROL: the date is bound");
     assert.equal((await checkReveal({ ...entry, by: "operator" }, opening, trust)).ok, false, "an operator's revocation has no press to reveal");
 });
+
+test("v1.11: an iPhone press (platform: ios) has no key statement, whatever is offered; an Android one (platform: android) does", async () => {
+    const ios = { ...PRESS, press: { ...PRESS.press, platform: "ios" } }, android = { ...PRESS, press: { ...PRESS.press, platform: "android" } };
+    assert.equal((await checkKeyStatement(statement(), ios, OPENING, TRUST, [])).ok, false);
+    assert.equal((await checkKeyStatement(statement(), android, OPENING, TRUST, [])).ok, true);
+});

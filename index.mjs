@@ -169,8 +169,15 @@ export async function checkReveal(entry, opening, trust) {
   // Version 3: the record names its press, inside the log's signature. A press made in the B-PoH app's own screen (shown "app")
   // carries an app origin the trust file must list; every other press carries sign.333.eco's — a passkey, every version-2 record,
   // and an app key pressed through the phone's passkey sheet (shown "site"), whose origin the browser writes.
-  const appPress = entry.v >= 3 && entry.press?.key === "b-poh" && entry.press?.shown === "app";
-  const originOk = appPress ? Array.isArray(trust.appOrigins) && trust.appOrigins.includes(cd.origin) : cd.origin === trust.webOrigin;
+  // v1.11: `platform` says which phone pressed, and with it what was attested at enrollment, and the origin's FORM must agree: `ios` (Apple's
+  // App Attest attested the APP, which vouched for the key) presses only in the app's own screen, from `ios:app-id:<team>.<bundle>`;
+  // `android` (the phone attested the KEY itself) from `android:apk-key-hash:<…>`. A b-poh record without it was written before v1.11, in
+  // the sandbox, on Android: read as `android`. So a record cannot name one platform and carry the other's press.
+  const bpoh = entry.v >= 3 && entry.press?.key === "b-poh", platform = entry.press?.platform ?? "android";
+  if (bpoh && !(platform === "android" || (platform === "ios" && entry.press.shown === "app"))) return fail("the record's press says something no app writes");
+  const appPress = bpoh && entry.press?.shown === "app";
+  const form = platform === "ios" ? "ios:app-id:" : "android:apk-key-hash:";
+  const originOk = appPress ? Array.isArray(trust.appOrigins) && trust.appOrigins.includes(cd.origin) && String(cd.origin).startsWith(form) : cd.origin === trust.webOrigin;
   if (cd.type !== "webauthn.get" || !originOk || cd.challenge !== entry.claimCommitment) return fail("the assertion was made elsewhere or for something else");
   const auth = raw.authenticatorData;
   if (auth.length < 37 || !eq(auth.subarray(0, 32), sha256(utf8(trust.rpId)))) return fail("the assertion names another site");
@@ -207,6 +214,8 @@ export async function checkKeyStatement(statement, entry, opening, trust, revoca
   if (!good) return fail("the key statement's signature does not verify");
   if (statement.key !== keyIdOf(b64u(String(opening?.credentialPublicKey ?? "")))) return fail("a key statement that doesn't belong to this press");
   if (!(entry?.v >= 3 && entry.press?.key === "b-poh")) return fail("this record was not pressed with a B-PoH app key");
+  // v1.11: a key statement is about a key the phone itself attested; an iPhone's (platform: "ios") has none.
+  if (entry.press.platform === "ios") return fail("an iPhone press has no key statement: Apple attested the app, not the key");
   if (entry.press.unlock !== statement.attested?.unlock) return fail("the record's unlock is not one this key allows");
   if (!(Date.parse(statement.checked) <= Date.parse(entry.witnessedAt))) return fail("the key statement is dated after the press");
   const base = { ok: true, key: statement.key, checked: statement.checked, attested: statement.attested, declared: statement.declared };

@@ -33,10 +33,13 @@ Four states. Each stands alone and none implies another.
 **What a record does not say:** who imagined the work, or that one person holds one account. Without a signer's reveal it says *the operator witnessed this claim at this time and cannot later remove it*. With the reveal, *a passkey whose public key is given here signed exactly this claim*.
 
 **Version-3 records** name their press, inside the log's signature: `press: { key: "passkey" }`, or for a key held by the B-PoH app
-`{ key: "b-poh", unlock, shown }` (how it was unlocked; whose screen showed the words). A revealed press must carry the origin its
-press allows: a press made in the app's own screen (`shown: "app"`) one of the trust file's `appOrigins` — none is listed yet, so such
-a reveal is refused until the app ships — and every other press sign.333.eco's, including an app key pressed through the phone's
-passkey sheet, whose origin the browser writes. Version-2 records read exactly as before.
+`{ key: "b-poh", unlock, shown, platform }` (how it was unlocked; whose screen showed the words; `android` or `ios`). A revealed press
+must carry the origin its press allows: a press made in the app's own screen (`shown: "app"`) one of the trust file's `appOrigins`, in
+its platform's form (`android:apk-key-hash:<…>` or `ios:app-id:<team>.<bundle>`) — none is listed yet, so such a reveal is refused
+until the app ships — and every other press sign.333.eco's, including an Android app key pressed through the phone's passkey sheet,
+whose origin the browser writes. An iPhone press is made only in the app's own screen and has no key statement: Apple's App Attest
+vouched for the app, which vouched for the key. A `b-poh` record without `platform` (the sandbox's, before v1.11) reads as Android.
+Version-2 records read exactly as before.
 
 **Key statements and revocations** (b-poh-statements §5, §6.1). A press made with a B-PoH app key may travel with a *key statement*:
 what sign.333.eco found, when the key was enrolled, about where the key lives and what unlocks it, signed by the key statement key

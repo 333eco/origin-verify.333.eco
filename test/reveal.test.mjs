@@ -15,7 +15,8 @@ const lp = (b) => Buffer.concat([u32(b.length), b]);
 const cbor = (pairs) => Buffer.concat([Buffer.from([0xa0 | pairs.length]), ...pairs.flatMap(([k, v]) => [
     Buffer.from([k >= 0 ? k : 0x20 | (-1 - k)]), Buffer.isBuffer(v) ? Buffer.concat([Buffer.from([0x58, v.length]), v]) : Buffer.from([v >= 0 ? v : 0x20 | (-1 - v)])])]);
 const APP = "android:apk-key-hash:" + b64u(sha("the app's signing certificate"));
-const TRUST = { ...trust, appOrigins: [APP] };
+const IOS = "ios:app-id:ABCDE12345.eco.x333.poh"; // b-poh-statements v1.11: an iPhone app's own origin form (team.bundle)
+const TRUST = { ...trust, appOrigins: [APP, IOS] };
 
 function pressed({ v = 3, press, origin }) {
     const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" }), jwk = publicKey.export({ format: "jwk" });
@@ -59,4 +60,23 @@ test("CONTROL: a version-2 record cannot claim an app press, even naming one (th
 });
 test("CONTROL: only a b-poh key may use an app origin, whatever else the press says", async () => {
     assert.equal(await reveal(pressed({ press: { key: "passkey", shown: "app" }, origin: APP })), false);
+});
+
+// ── v1.11 (2026-12-01): `platform` tells an iPhone press from an Android one, and the origin's form must agree ───────────────────────
+test("an iPhone app press (platform: ios) reveals with an ios:app-id: origin the trust file lists", async () => {
+    assert.equal(await reveal(pressed({ press: { key: "b-poh", unlock: "biometric", shown: "app", platform: "ios" }, origin: IOS })), true);
+    assert.equal(await reveal(pressed({ press: { key: "b-poh", unlock: "pin", shown: "app", platform: "ios" }, origin: IOS }), { ...trust, appOrigins: [APP] }), false, "not listed");
+});
+test("an Android press says platform: android, or nothing (the sandbox's records from before v1.11), with Android's origin", async () => {
+    assert.equal(await reveal(pressed({ press: { key: "b-poh", unlock: "biometric", shown: "app", platform: "android" }, origin: APP })), true);
+    assert.equal(await reveal(pressed({ press: { key: "b-poh", unlock: "biometric", shown: "site", platform: "android" }, origin: trust.webOrigin })), true);
+});
+test("neither platform can pose as the other: the field and the origin's form must agree, even with both origins listed", async () => {
+    assert.equal(await reveal(pressed({ press: { key: "b-poh", unlock: "biometric", shown: "app", platform: "ios" }, origin: APP })), false);
+    assert.equal(await reveal(pressed({ press: { key: "b-poh", unlock: "biometric", shown: "app", platform: "android" }, origin: IOS })), false);
+    assert.equal(await reveal(pressed({ press: { key: "b-poh", unlock: "biometric", shown: "app" }, origin: IOS })), false, "absent reads as android");
+});
+test("what no app writes is refused: an iPhone press through a passkey sheet, an unknown value", async () => {
+    assert.equal(await reveal(pressed({ press: { key: "b-poh", unlock: "biometric", shown: "site", platform: "ios" }, origin: trust.webOrigin })), false);
+    assert.equal(await reveal(pressed({ press: { key: "b-poh", unlock: "biometric", shown: "app", platform: "chip" }, origin: APP })), false);
 });
