@@ -55,8 +55,9 @@ unlocks the key. `findRevocations(get, size, trust)` reads the log's `revoke` en
 `@333eco/origin-verify/agreement` implements b-poh-statements §3.4 (the `b-agreement/v1` text) and §9.6 (checking one).
 `parseAgreement(text)` reads an agreement, an end or a notice, or throws the reason. `partyDigest(text, i)` is party `i`'s press (§3.4.2);
 `matchCode(text)` is the 12-digit code both parties see, `matchShown(code, lang)` its grouped form. `checkAgreement({ statement, proofs, ends, notices, earlier }, { trust, get, size, waiting, lookup })`
-returns a report of codes: `finding` (`both-pressed`, `offer-only`, `withdrawn-before-second`, `lapsed`, `not-confirmed`, `one-signer`, `unavailable`,
-`unreadable`), per-party detail, facts beside the agreement in `also` (`both-ended`, `notice`, `withdrawal-after-both`, `amendment-chain`), and `notChecked`.
+returns a report of codes: `finding` (`both-pressed`, `offer-only`, `withdrawn-before-second`, `lapsed`, `not-confirmed`, `one-signer`, `no-press`,
+`unavailable`, `unreadable`), per-party detail, facts beside the agreement in `also` (`both-ended`, `end-one-party`, `notice`, `withdrawal-after-both`,
+`amendment-chain`), and `notChecked`.
 It never says *valid*, *binding*, *verified*, *kept* or *broken*, and a log, waiting list or registry it cannot reach is `unavailable`, never read as fine.
 
 ## Finding a file after its metadata is gone
