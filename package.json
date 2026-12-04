@@ -25,6 +25,7 @@
     ".": "./index.mjs",
     "./media": "./media.mjs",
     "./trust": "./trust.mjs",
+    "./agreement": "./agreement.mjs",
     "./package.json": "./package.json"
   },
   "files": [
@@ -34,6 +35,7 @@
     "media.mjs",
     "embed.mjs",
     "trust.mjs",
+    "agreement.mjs",
     "cli.mjs",
     "README.md", "LICENSE", "LICENSE-CC0", "LICENSE-APACHE"],
   "bin": {

@@ -2,9 +2,10 @@
 //   node test/make-browser-selftest.mjs <out-dir>     then: node .claude/skills/safari/run.mjs <out-parent>   (serves <out-parent>/dist)
 import { mkdirSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
+import { EXAMPLE } from "./agreement-cases.mjs";
 const out = process.argv[2], here = new URL("./fixtures/", import.meta.url), pkg = new URL("../", import.meta.url);
 mkdirSync(out, { recursive: true });
-for (const f of ["index.mjs", "primitives.mjs", "clocks.mjs", "media.mjs", "trust.mjs"]) copyFileSync(new URL(f, pkg), join(out, f));
+for (const f of ["index.mjs", "primitives.mjs", "clocks.mjs", "media.mjs", "embed.mjs", "agreement.mjs", "trust.mjs"]) copyFileSync(new URL(f, pkg), join(out, f));
 const b = (n) => readFileSync(new URL(n, here)).toString("base64");
 const fx = { checkpoint: readFileSync(new URL("checkpoint", here), "utf8"), checkpoint0: readFileSync(new URL("checkpoints_0", here), "utf8"), tile: b("tile_entries_000.p_1"), ots: b("stamps_0.ots"),
   tsr: Object.fromEntries(["aped-gr", "accv-es", "freetsa-de"].map((n) => [n, b(`stamps_1.${n}.tsr`)])), h1: readFileSync(new URL("header-974381.hex", here), "utf8").trim(), h2: readFileSync(new URL("header-974389.hex", here), "utf8").trim(),
@@ -17,6 +18,8 @@ import fx from "./fixtures.mjs"; import trust from "./trust.mjs";
 import { b64, ed25519, ed25519ByHand, hex, sha256, unhex, utf8 } from "./primitives.mjs";
 import { canonical, checkCheckpoint, checkOts, checkTimestamp, checkWitnessSignature, hashFile, hashLeaf, phashDistance } from "./index.mjs";
 import { canvasDecoder } from "./media.mjs";
+import { matchCode, matchShown, parseAgreement, partyDigest } from "./agreement.mjs";
+const EXAMPLE = ${JSON.stringify(EXAMPLE)};
 const results = [];
 const t = async (name, fn) => { try { results.push([name, (await fn()) === true]); } catch (e) { results.push([name, false, e.message]); } };
 const body = fx.checkpoint.slice(0, fx.checkpoint.indexOf("\\n\\n") + 1), body0 = fx.checkpoint0.slice(0, fx.checkpoint0.indexOf("\\n\\n") + 1);
@@ -34,6 +37,9 @@ for (const n of Object.keys(fx.tsr)) {
 await t("the Bitcoin proof", async () => { const r = await checkOts(b64(fx.ots), sha256(utf8(body0)), { header: async (h) => unhex(h === 974381 ? fx.h1 : fx.h2) }); return r.ok && r.bitcoin.length > 0 && r.bitcoin.every((a) => a.verified === true); });
 for (const [n, want] of Object.entries(fx.expected)) await t("pixels " + n, async () => (await hashFile(b64(fx.png[n]))).pixels === want.pixels);
 await t("a browser's own decoder finds the JPEG near its original", async () => { const a = await hashFile(b64(fx.art)), j = await hashFile(b64(fx.jpg), { decode: (x) => canvasDecoder(x, "image/jpeg") }); return j.pixels === undefined && phashDistance(a.phash, j.phash) <= 8; });
+await t("b-agreement/v1: §3.4.3's example parses, and its two fingerprints", () => parseAgreement(EXAMPLE).parties.length === 2 && partyDigest(EXAMPLE, 1) === "3f4972e9359ab0794bef47edc6d0860389cd9382251b21886618279806c779d6" && partyDigest(EXAMPLE, 2) === "fc40f3c7ded70803ed639b0f376ac452c34a500fc002a24f9e903214b47fc6e3");
+await t("b-agreement/v1: the match code, and its Khmer form", () => matchCode(EXAMPLE) === "462410461438" && matchCode(EXAMPLE.replace("USD 120", "USD 121")) === "740725415793" && matchShown("462410461438", "km").codePointAt(0) === 0x17E4);
+await t("b-agreement/v1: a no-break space is refused", () => { try { parseAgreement(EXAMPLE.replace("USD 120,", "USD\\u00A0120,")); } catch { return true; } return false; });
 const bad = results.filter((r) => !r[1]);
 if (bad.length) { console.error("SELFTEST FAILED: " + JSON.stringify(bad)); throw new Error("SELFTEST FAILED: " + bad.map((b) => b[0] + (b[2] ? " (" + b[2] + ")" : "")).join("; ")); }
 document.querySelector("main").textContent = "PASS " + results.length + " of " + results.length + " checks. " + navigator.userAgent;
